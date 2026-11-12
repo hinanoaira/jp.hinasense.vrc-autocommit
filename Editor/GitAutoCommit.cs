@@ -63,7 +63,7 @@ namespace Hinasense.VRCAutoCommit.Editor
                 }
 
                 // git add .
-                var addResult = RunGitCommand(projectRoot, "add .");
+                var addResult = RunGitCommand(projectRoot, "add .", 180000); // 大容量アセット対応 (3分)
                 if (addResult.ExitCode != 0)
                 {
                     Debug.LogError(LogPrefix + $"Failed to git add: {addResult.Error}");
@@ -74,7 +74,7 @@ namespace Hinasense.VRCAutoCommit.Editor
                 string commitMessage = DateTime.Now.ToString("yyyyMMddHHmm");
 
                 // git commit -m "yyyyMMddHHmm"
-                var commitResult = RunGitCommand(projectRoot, $"commit -m \"{commitMessage}\"");
+                var commitResult = RunGitCommand(projectRoot, $"commit -m \"{commitMessage}\"", 180000);
                 if (commitResult.ExitCode == 0)
                 {
                     Debug.Log(LogPrefix + $"Committed successfully with message: \"{commitMessage}\"");
@@ -130,8 +130,9 @@ namespace Hinasense.VRCAutoCommit.Editor
                 }
 
                 // push の実行 (-u origin HEAD で現在のブランチをリモートの同名ブランチに追跡プッシュ)
-                Debug.Log(LogPrefix + "Pushing changes to origin...");
-                var pushResult = RunGitCommand(projectRoot, "push -u origin HEAD", 60000);
+                // 大容量アセットのプッシュに備えてタイムアウトは無制限 (-1) に設定
+                Debug.Log(LogPrefix + "Pushing changes to origin (this may take a while for large assets)...");
+                var pushResult = RunGitCommand(projectRoot, "push -u origin HEAD --progress", -1);
                 if (pushResult.ExitCode == 0)
                 {
                     Debug.Log(LogPrefix + "Pushed changes to origin successfully.");
@@ -150,7 +151,7 @@ namespace Hinasense.VRCAutoCommit.Editor
             }
         }
 
-        private static (int ExitCode, string Output, string Error) RunGitCommand(string workingDirectory, string arguments, int timeoutMs = 10000)
+        private static (int ExitCode, string Output, string Error) RunGitCommand(string workingDirectory, string arguments, int timeoutMs = 30000)
         {
             var psi = new ProcessStartInfo
             {
@@ -182,12 +183,23 @@ namespace Hinasense.VRCAutoCommit.Editor
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
-            bool exited = process.WaitForExit(timeoutMs);
-            if (!exited)
+            if (timeoutMs > 0)
             {
-                try { process.Kill(); } catch { }
-                return (-1, output.ToString(), "Process timed out.");
+                bool exited = process.WaitForExit(timeoutMs);
+                if (!exited)
+                {
+                    try { process.Kill(); } catch { }
+                    return (-1, output.ToString(), "Process timed out.");
+                }
             }
+            else
+            {
+                // timeoutMs <= 0 の場合は無制限待機
+                process.WaitForExit();
+            }
+
+            // 非同期ストリームの読み取り完了を待機
+            process.WaitForExit();
 
             return (process.ExitCode, output.ToString().Trim(), error.ToString().Trim());
         }
