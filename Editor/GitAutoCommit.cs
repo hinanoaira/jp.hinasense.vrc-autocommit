@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -77,6 +78,7 @@ namespace Hinasense.VRCAutoCommit.Editor
                 if (commitResult.ExitCode == 0)
                 {
                     Debug.Log(LogPrefix + $"Committed successfully with message: \"{commitMessage}\"");
+                    PushToOrigin(projectRoot);
                     return true;
                 }
                 else
@@ -92,7 +94,63 @@ namespace Hinasense.VRCAutoCommit.Editor
             }
         }
 
-        private static (int ExitCode, string Output, string Error) RunGitCommand(string workingDirectory, string arguments)
+        private static bool PushToOrigin(string projectRoot)
+        {
+            try
+            {
+                // origin の設定状況を確認
+                var remoteCheck = RunGitCommand(projectRoot, "remote get-url origin");
+                bool hasOrigin = remoteCheck.ExitCode == 0 && !string.IsNullOrWhiteSpace(remoteCheck.Output);
+
+                if (!hasOrigin)
+                {
+                    // repos/vrcavatars/{author}/{avatar} パスから author と avatar を抽出
+                    string normalizedPath = projectRoot.Replace('\\', '/').TrimEnd('/');
+                    var match = Regex.Match(normalizedPath, @"repos/vrcavatars/([^/]+)/([^/]+)", RegexOptions.IgnoreCase);
+
+                    if (match.Success)
+                    {
+                        string author = match.Groups[1].Value;
+                        string avatar = match.Groups[2].Value;
+                        string remoteUrl = $"https://git.hns.jp/vrcavatars/{author}/{avatar}.git";
+
+                        var addRemoteResult = RunGitCommand(projectRoot, $"remote add origin \"{remoteUrl}\"");
+                        if (addRemoteResult.ExitCode != 0)
+                        {
+                            RunGitCommand(projectRoot, $"remote set-url origin \"{remoteUrl}\"");
+                        }
+                        Debug.Log(LogPrefix + $"Set origin remote to {remoteUrl}");
+                        hasOrigin = true;
+                    }
+                    else
+                    {
+                        Debug.LogWarning(LogPrefix + $"Could not determine remote URL from path: {projectRoot}. Expected 'repos/vrcavatars/{{author}}/{{avatar}}'.");
+                        return false;
+                    }
+                }
+
+                // push の実行 (-u origin HEAD で現在のブランチをリモートの同名ブランチに追跡プッシュ)
+                Debug.Log(LogPrefix + "Pushing changes to origin...");
+                var pushResult = RunGitCommand(projectRoot, "push -u origin HEAD", 60000);
+                if (pushResult.ExitCode == 0)
+                {
+                    Debug.Log(LogPrefix + "Pushed changes to origin successfully.");
+                    return true;
+                }
+                else
+                {
+                    Debug.LogError(LogPrefix + $"Failed to push changes to origin: {pushResult.Error}\n{pushResult.Output}");
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError(LogPrefix + $"Exception during git push: {ex.Message}\n{ex.StackTrace}");
+                return false;
+            }
+        }
+
+        private static (int ExitCode, string Output, string Error) RunGitCommand(string workingDirectory, string arguments, int timeoutMs = 10000)
         {
             var psi = new ProcessStartInfo
             {
@@ -124,7 +182,7 @@ namespace Hinasense.VRCAutoCommit.Editor
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
-            bool exited = process.WaitForExit(10000);
+            bool exited = process.WaitForExit(timeoutMs);
             if (!exited)
             {
                 try { process.Kill(); } catch { }
