@@ -104,9 +104,9 @@ namespace Hinasense.VRCAutoCommit.Editor
 
                 if (!hasOrigin)
                 {
-                    // repos/vrcavatars/{author}/{avatar} パスから author と avatar を抽出
+                    // repos/git.hns.jp/vrcavatars/{author}/{avatar} パスから author と avatar を抽出
                     string normalizedPath = projectRoot.Replace('\\', '/').TrimEnd('/');
-                    var match = Regex.Match(normalizedPath, @"repos/vrcavatars/([^/]+)/([^/]+)", RegexOptions.IgnoreCase);
+                    var match = Regex.Match(normalizedPath, @"repos/git.hns.jp/vrcavatars/([^/]+)/([^/]+)", RegexOptions.IgnoreCase);
 
                     if (match.Success)
                     {
