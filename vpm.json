@@ -6,6 +6,19 @@
   "packages": {
     "jp.hinasense.vrc-autocommit": {
       "versions": {
+        "1.0.3": {
+          "name": "jp.hinasense.vrc-autocommit",
+          "version": "1.0.3",
+          "displayName": "VRChat Git Auto Commit",
+          "description": "Automatically creates a git commit with a timestamp message (YYYYMMDDhhmm) when building VRChat avatars.",
+          "unity": "2022.3",
+          "author": {
+            "name": "hinasense"
+          },
+          "dependencies": {},
+          "zipSHA256": "b66d467a7358d56708f206000d753919b0d9cacf16d4e65f535cb190ee727aeb",
+          "url": "https://github.com/hinanoaira/jp.hinasense.vrc-autocommit/releases/download/v1.0.3/jp.hinasense.vrc-autocommit-1.0.3.zip"
+        },
         "1.0.2": {
           "name": "jp.hinasense.vrc-autocommit",
           "version": "1.0.2",
